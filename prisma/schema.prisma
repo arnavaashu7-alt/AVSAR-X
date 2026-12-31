@@ -1,0 +1,444 @@
+// Avsar-X V2 Database Schema
+// Local dev uses SQLite for zero-config stability.
+// For PostgreSQL production: change provider to "postgresql" and update DATABASE_URL,
+// then run `npx prisma migrate dev --name init`. All types avoid SQLite-only quirks.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  phone        String?
+  role         String   @default("CUSTOMER") // CUSTOMER | FOUNDER | ADMIN | SUPERADMIN
+  status       String   @default("ACTIVE")   // ACTIVE | SUSPENDED
+  mfaEnabled   Boolean  @default(false)
+  mfaCodeHash  String?
+  mfaSecret    String?
+  locale       String   @default("en")       // en | hi-en
+  avatarColor  String   @default("#22d3ee")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  sessions       Session[]
+  founderProfile FounderProfile?
+  bookings       Booking[]
+  reviews        Review[]
+  complaints     Complaint[]        @relation("ComplaintAuthor")
+  assignedTicket Complaint[]        @relation("ComplaintAssignee")
+  notifications  Notification[]
+  savedProducts  SavedProduct[]
+  documents      PrivateDocument[]
+  auditLogs      AuditLog[]
+  adminActions   AdminAction[]      @relation("ActionActor")
+  reviewedChecks VerificationRecord[] @relation("VerificationReviewer")
+  fraudReviews   FraudAlert[]       @relation("FraudReviewer")
+  milestoneEdits ManufacturingMilestone[] @relation("MilestoneUpdater")
+
+  @@index([role])
+  @@index([status])
+}
+
+model Session {
+  id          String   @id @default(cuid())
+  userId      String
+  tokenHash   String   @unique
+  mfaVerified Boolean  @default(false)
+  expiresAt   DateTime
+  userAgent   String?
+  ipAddress   String?
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model FounderProfile {
+  id             String    @id @default(cuid())
+  userId         String    @unique
+  bio            String    @default("")
+  city           String    @default("")
+  state          String    @default("")
+  linkedinUrl    String?
+  kycConsentAt   DateTime?
+  identityMethod String    @default("ALTERNATIVE_ID") // OFFLINE_AADHAAR_XML | DIGILOCKER_PARTNER | ALTERNATIVE_ID
+  identityStatus String    @default("NOT_SUBMITTED")  // NOT_SUBMITTED | PENDING | APPROVED | REJECTED
+  encryptedIdRef String?
+  idLast4        String?
+  mobileVerified Boolean   @default(false)
+  emailVerified  Boolean   @default(false)
+  overallStatus  String    @default("NOT_SUBMITTED")  // NOT_SUBMITTED | UNDER_REVIEW | VERIFIED | REJECTED | SUSPENDED
+  reviewerNotes  String?
+  verifiedAt     DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  businesses Business[]
+  products   Product[]
+
+  @@index([overallStatus])
+}
+
+model Business {
+  id                 String    @id @default(cuid())
+  founderId          String
+  legalName          String
+  entityType         String    // SOLE_PROPRIETORSHIP | LLP | PRIVATE_LIMITED | OPC | PARTNERSHIP
+  panEncrypted       String?
+  panMasked          String?
+  cinOrRegNo         String?
+  gstRequired        Boolean   @default(false)
+  gstNumber          String?
+  address            String
+  city               String
+  state              String
+  pincode            String
+  ownershipDetails   String
+  bankHolderName     String?
+  bankAccountMasked  String?
+  bankIfsc           String?
+  verificationStatus String    @default("PENDING") // PENDING | APPROVED | REJECTED
+  reviewerNotes      String?
+  verifiedAt         DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  founder  FounderProfile @relation(fields: [founderId], references: [id], onDelete: Cascade)
+  products Product[]
+
+  @@index([founderId])
+  @@index([verificationStatus])
+}
+
+model VerificationRecord {
+  id             String    @id @default(cuid())
+  targetType     String    // FOUNDER | BUSINESS | PROTOTYPE | MANUFACTURING | DELIVERY
+  targetId       String
+  badgeType      String    // FOUNDER_VERIFIED | BUSINESS_VERIFIED | PROTOTYPE_INSPECTED | MANUFACTURING_REVIEWED | DELIVERY_HISTORY
+  status         String    @default("PENDING") // PENDING | APPROVED | REJECTED | REVOKED
+  evidenceNotes  String    @default("")
+  privateFileIds String    @default("[]") // JSON array of PrivateDocument ids
+  reviewerId     String?
+  reason         String?
+  reviewedAt     DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  reviewer User? @relation("VerificationReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+
+  @@index([targetType, targetId])
+  @@index([status])
+}
+
+model Product {
+  id                String   @id @default(cuid())
+  slug              String   @unique
+  founderId         String
+  businessId        String?
+  title             String
+  tagline           String
+  description       String
+  category          String   // Smart Technology | Home & Kitchen | Eco & Solar | Daily Utility | Electronics | Lifestyle
+  specsJson         String   @default("[]") // JSON array of { label, value }
+  galleryJson       String   @default("[]") // JSON array of image URLs
+  prototypeNotes    String   @default("")
+  demoVideoUrl      String?
+  manufacturingPlan String   @default("")
+  estimatedDelivery String   @default("Q3 2027")
+  isDemoData        Boolean  @default(false)
+  status            String   @default("DRAFT") // DRAFT | UNDER_VERIFICATION | APPROVED | REJECTED | SUSPENDED
+  adminEditNote     String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  founder  FounderProfile @relation(fields: [founderId], references: [id], onDelete: Cascade)
+  business Business?      @relation(fields: [businessId], references: [id], onDelete: SetNull)
+  campaign Campaign?
+  reviews  Review[]
+  savedBy  SavedProduct[]
+
+  @@index([category])
+  @@index([status])
+  @@index([founderId])
+}
+
+model Campaign {
+  id                 String    @id @default(cuid())
+  productId          String    @unique
+  priceInr           Int
+  minBookingTarget   Int
+  maxCapacity        Int?
+  confirmedBookings  Int       @default(0) // ONLY updated transactionally on verified payment
+  startDate          DateTime
+  endDate            DateTime
+  status             String    @default("DRAFT")
+  // DRAFT | UNDER_VERIFICATION | APPROVED | LIVE | SUCCESSFUL | UNSUCCESSFUL |
+  // REFUND_PROCESSING | MANUFACTURING | SHIPPED | DELIVERED | SUSPENDED | CANCELLED
+  refundPolicy       String
+  cancellationPolicy String
+  commissionRatePct  Float     @default(6.5)
+  termsLockedAt      DateTime?
+  changeLogJson      String    @default("[]")
+  isFeatured         Boolean   @default(false)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  product    Product                  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  bookings   Booking[]
+  milestones ManufacturingMilestone[]
+
+  @@index([status])
+  @@index([endDate])
+  @@index([isFeatured])
+}
+
+model Booking {
+  id                  String   @id @default(cuid())
+  bookingCode         String   @unique
+  campaignId          String
+  userId              String
+  quantity            Int      @default(1)
+  unitPriceInr        Int
+  totalAmountInr      Int
+  idempotencyKey      String   @unique
+  status              String   @default("PENDING_PAYMENT")
+  // PENDING_PAYMENT | CONFIRMED | PAYMENT_FAILED | CANCELLED | REFUND_PROCESSING | REFUNDED
+  shippingAddressJson String   @default("{}")
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  campaign Campaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  payments Payment[]
+  refunds  Refund[]
+  review   Review?
+
+  @@index([campaignId])
+  @@index([userId])
+  @@index([status])
+}
+
+model Payment {
+  id                String   @id @default(cuid())
+  bookingId         String
+  provider          String   @default("AVSARX_SANDBOX_PG")
+  providerOrderId   String   @unique
+  providerPaymentId String?
+  idempotencyKey    String   @unique
+  method            String   // UPI | CARD | NETBANKING
+  amountInr         Int
+  status            String   @default("INITIATED") // INITIATED | SUCCESS | FAILED | RECONCILED | DISPUTED
+  isSandbox         Boolean  @default(true)
+  webhookVerified   Boolean  @default(false)
+  receiptNumber     String   @unique
+  rawMetaJson       String   @default("{}")
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  booking Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  refunds Refund[]
+
+  @@index([bookingId])
+  @@index([status])
+}
+
+model Refund {
+  id               String    @id @default(cuid())
+  bookingId        String
+  paymentId        String
+  amountInr        Int
+  reason           String
+  idempotencyKey   String    @unique
+  providerRefundId String?
+  status           String    @default("INITIATED") // INITIATED | PROCESSING | COMPLETED | FAILED
+  requestedBy      String
+  processedAt      DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId])
+  @@index([status])
+}
+
+model ManufacturingMilestone {
+  id             String    @id @default(cuid())
+  campaignId     String
+  stage          String
+  // PREPARATION | MATERIAL_PROCUREMENT | PRODUCTION_STARTED | QUALITY_INSPECTION | PACKAGING | SHIPPING | DELIVERY
+  title          String
+  description    String
+  evidenceNotes  String    @default("")
+  evidenceFileId String?
+  trackingNumber String?
+  carrier        String?
+  status         String    @default("UPCOMING") // UPCOMING | IN_PROGRESS | COMPLETED
+  updatedById    String?
+  completedAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  campaign  Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  updatedBy User?    @relation("MilestoneUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([campaignId])
+}
+
+model Review {
+  id               String    @id @default(cuid())
+  productId        String
+  userId           String
+  bookingId        String    @unique // Guarantees 1 review per verified booking
+  rating           Int
+  comment          String
+  founderReply     String?
+  founderRepliedAt DateTime?
+  moderationStatus String    @default("VISIBLE") // VISIBLE | FLAGGED | HIDDEN
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+  @@index([moderationStatus])
+}
+
+model Complaint {
+  id              String   @id @default(cuid())
+  ticketCode      String   @unique
+  userId          String
+  targetType      String   // PRODUCT | CAMPAIGN | BOOKING | PAYMENT | FOUNDER | PLATFORM
+  targetId        String?
+  subject         String
+  description     String
+  status          String   @default("OPEN") // OPEN | INVESTIGATING | RESOLVED | DISMISSED
+  assignedToId    String?
+  resolutionNotes String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  author   User  @relation("ComplaintAuthor", fields: [userId], references: [id], onDelete: Cascade)
+  assignee User? @relation("ComplaintAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([userId])
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  title     String
+  message   String
+  type      String    @default("INFO") // INFO | SUCCESS | WARNING | ALERT
+  link      String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([readAt])
+}
+
+model SavedProduct {
+  id        String   @id @default(cuid())
+  userId    String
+  productId String
+  createdAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, productId])
+}
+
+model FraudAlert {
+  id              String   @id @default(cuid())
+  entityType      String   // USER | FOUNDER | BOOKING | PAYMENT | REVIEW | PRODUCT
+  entityId        String
+  ruleCode        String
+  severity        String   @default("MEDIUM") // LOW | MEDIUM | HIGH | CRITICAL
+  summary         String
+  status          String   @default("OPEN")   // OPEN | UNDER_REVIEW | DISMISSED | ACTIONED
+  reviewerId      String?
+  resolutionNotes String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  reviewer User? @relation("FraudReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([severity])
+}
+
+model PrivateDocument {
+  id           String   @id @default(cuid())
+  ownerId      String
+  storageKey   String   @unique
+  originalName String
+  mimeType     String
+  sizeBytes    Int
+  category     String   // KYC_ID | BUSINESS_REG | PAN | GST | BANK_PROOF | PROTOTYPE | MILESTONE_EVIDENCE
+  accessScope  String   @default("OWNER_AND_ADMIN")
+  createdAt    DateTime @default(now())
+
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId])
+}
+
+model PlatformSetting {
+  key         String   @id
+  value       String
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+}
+
+model AdminAction {
+  id         String   @id @default(cuid())
+  actorId    String
+  actionType String
+  targetType String
+  targetId   String
+  reason     String
+  beforeJson String?
+  afterJson  String?
+  createdAt  DateTime @default(now())
+
+  actor User @relation("ActionActor", fields: [actorId], references: [id], onDelete: Cascade)
+
+  @@index([targetType, targetId])
+  @@index([actorId])
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  actorId     String?
+  actorRole   String   @default("SYSTEM")
+  action      String
+  resource    String
+  resourceId  String?
+  ipAddress   String?
+  detailsJson String   @default("{}")
+  createdAt   DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([action])
+  @@index([createdAt])
+}

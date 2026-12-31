@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 520" fill="none">
+  <defs>
+    <radialGradient id="g1" cx="50%" cy="45%" r="60%">
+      <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.28"/>
+      <stop offset="55%" stop-color="#0f172a" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#04070e"/>
+    </radialGradient>
+    <linearGradient id="panel" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0e7490"/>
+      <stop offset="100%" stop-color="#082f49"/>
+    </linearGradient>
+    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#334155"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="520" fill="url(#g1)"/>
+  <g opacity="0.16" stroke="#22d3ee" stroke-width="1">
+    <path d="M0 390 L800 390 M0 430 L800 430 M0 470 L800 470"/>
+    <path d="M120 390 L40 520 M280 390 L230 520 M400 390 L400 520 M520 390 L570 520 M680 390 L760 520"/>
+  </g>
+  <rect x="200" y="135" width="400" height="225" rx="22" fill="url(#body)" stroke="#22d3ee" stroke-opacity="0.45" stroke-width="2"/>
+  <rect x="225" y="160" width="215" height="175" rx="12" fill="url(#panel)" stroke="#67e8f9" stroke-opacity="0.35"/>
+  <g stroke="#22d3ee" stroke-opacity="0.45" stroke-width="1.5">
+    <line x1="225" y1="218" x2="440" y2="218"/>
+    <line x1="225" y1="276" x2="440" y2="276"/>
+    <line x1="296" y1="160" x2="296" y2="335"/>
+    <line x1="368" y1="160" x2="368" y2="335"/>
+  </g>
+  <rect x="468" y="168" width="106" height="62" rx="8" fill="#020617" stroke="#a3e635" stroke-opacity="0.5"/>
+  <text x="484" y="198" fill="#a3e635" font-family="monospace" font-size="22" font-weight="700">98%</text>
+  <text x="484" y="218" fill="#94a3b8" font-family="monospace" font-size="10">MPPT · 65W PD</text>
+  <rect x="470" y="255" width="44" height="18" rx="4" fill="#020617" stroke="#22d3ee"/>
+  <rect x="526" y="255" width="44" height="18" rx="4" fill="#020617" stroke="#22d3ee"/>
+  <circle cx="492" cy="306" r="14" fill="#020617" stroke="#f59e0b" stroke-width="2"/>
+  <circle cx="548" cy="306" r="14" fill="#020617" stroke="#22d3ee" stroke-width="2"/>
+  <circle cx="660" cy="108" r="38" fill="#f59e0b" fill-opacity="0.18" stroke="#f59e0b" stroke-opacity="0.65"/>
+  <circle cx="660" cy="108" r="18" fill="#f59e0b" fill-opacity="0.8"/>
+  <text x="36" y="46" fill="#67e8f9" font-family="monospace" font-size="14" letter-spacing="3">ECO &amp; SOLAR // EVT-2 PROTOTYPE</text>
+  <text x="36" y="486" fill="#64748b" font-family="monospace" font-size="12">DEMO CONCEPT RENDER · AVSAR-X V2</text>
+</svg>
