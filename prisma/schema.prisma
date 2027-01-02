@@ -6,10 +6,10 @@
 generator client {
   provider = "prisma-client-js"
 }
-
 datasource db {
-  provider = "sqlite"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("postgresql://postgres.isayzvlzlegurgdqimlw:[Arnav@787943588]@aws-0-eu-west-2.pooler.supabase.com:6543/postgres?pgbouncer=true")
+  directUrl = env("postgresql://postgres.isayzvlzlegurgdqimlw:[Arnav@787943588]@aws-0-eu-west-2.pooler.supabase.com:5432/postgres")
 }
 
 model User {
